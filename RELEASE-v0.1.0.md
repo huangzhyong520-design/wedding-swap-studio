@@ -24,7 +24,7 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/<your-name>/wedding-swap-studio.git
+git clone https://github.com/huangzhyong520-design/wedding-swap-studio.git
 cd wedding-swap-studio
 python3 -m http.server 8000   # 打开 http://localhost:8000
 ```

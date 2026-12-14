@@ -26,7 +26,7 @@ AI 换人商单的返工，九成来自三件事：脸不像、衣服被改、�
 无需构建，浏览器打开即可：
 
 ```bash
-git clone https://github.com/<your-name>/wedding-swap-studio.git
+git clone https://github.com/huangzhyong520-design/wedding-swap-studio.git
 cd wedding-swap-studio
 python3 -m http.server 8000
 # 打开 http://localhost:8000
