@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wedding Swap Studio · 商业婚纱换人工作台</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#26221d;--muted:#8a8175;--line:#e7dfd2;--accent:#b03a2e;--ok:#2e7d5b}
+*{box-sizing:border-box} body{margin:0;font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:28px 20px 8px;max-width:1080px;margin:auto}
+h1{font-size:26px;margin:0}.sub{color:var(--muted);margin:6px 0 0}
+main{max-width:1080px;margin:auto;padding:16px 20px 60px;display:grid;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:17px;margin:0 0 12px} label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+textarea{min-height:74px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;cursor:pointer}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.job{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:120px 1fr;gap:14px;margin-top:12px}
+.job img{width:120px;height:160px;object-fit:cover;border-radius:8px;background:#eee}
+.job pre{white-space:pre-wrap;background:#f7f2e9;border-radius:9px;padding:10px;font-size:13px;max-height:220px;overflow:auto}
+.qc label{display:inline-flex;gap:5px;align-items:center;margin:3px 10px 3px 0;color:var(--ink);font-size:13px}
+.qc input{width:auto}.badge{font-size:12px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:1px 8px}
+</style>
+</head>
+<body>
+<header>
+<h1>Wedding Swap Studio</h1>
+<p class="sub">商业婚纱换人工作台 —— 锁服装、锁场景、锁光影，只换人。数据只存本地浏览器。</p>
+</header>
+<main>
+<section>
+<h2>1 · 人物特征档案</h2>
+<div class="grid">
+<div><label>新娘档案（脸型/五官/发型/肤色瑕疵/身材比例）</label><textarea id="bride" placeholder="例：圆润鹅蛋脸，面颊饱满，下颌柔和，小圆下巴；细直深棕眉，小杏眼，低直鼻小圆鼻头，薄唇淡粉；暖白皮；自然黑高马尾长直发，空气刘海"></textarea></div>
+<div><label>新郎档案</label><textarea id="groom" placeholder="例：宽方圆脸，颧骨下颌宽，面颊饱满；粗黑直眉，小窄眼，宽直鼻大圆鼻头，厚唇；深暖麦色皮肤；自然黑短寸头"></textarea></div>
+</div>
+<div class="grid">
+<div><label>替换对象</label><select id="target"><option>双人</option><option>仅新娘</option><option>仅新郎</option></select></div>
+<div><label>发色策略</label><select id="hair"><option>保留原生发色与发根</option><option>适配婚纱图发色</option></select></div>
+<div><label>表情与流程</label><select id="expr"><option>自然微笑直出（相似度优先）</option><option>还原原模特大笑</option><option>先出三视图定妆再合成</option></select></div>
+<div><label>美颜柔肤</label><select id="beauty"><option>低（匀肤色淡瑕疵，保留毛孔）</option><option>中（商业精修）</option><option>高（影楼柔肤）</option></select></div>
+</div>
+</section>
+
+<section>
+<h2>2 · 批量上传婚纱参考图</h2>
+<input type="file" id="files" accept="image/*" multiple>
+<div class="row">
+<button id="genAll">为全部生成锁定清单 + 提示词</button>
+<button class="ghost" id="exportBtn">导出成片清单 JSON</button>
+<span class="sub" id="count"></span>
+</div>
+<div id="jobs"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const QC=['脸型不漂移','五官正确','发型发色','牙齿自然','手自然','服装锁定','场景锁定','光影锁定','皮肤质感'];
+let jobs=JSON.parse(localStorage.getItem('wss-jobs')||'[]');
+const save=()=>{localStorage.setItem('wss-jobs',JSON.stringify(jobs));render()};
+function promptFor(job){
+return `新人面孔必须100%还原：脸型、五官、发型、牙齿、肤色与瑕疵与生活照完全一致，同一张脸贯穿全套。相似度优先于还原原模特夸张表情；眨眼按睁开的那只眼对称还原。
+婚纱照只取服装、场景、姿势、光影、构图，不取模特的脸与身材；新人生活照只取头部信息与身材比例。
+1.服装剪裁/领口/面料/褶皱锁定 2.场景背景/道具/站位锁定 3.画面文字排版锁定 4.环境光方向/色温/阴影/眼神光锁定 5.画幅构图锁定
+${$('bride').value||'（待填）'}
+${$('groom').value||'（待填）'}
+替换对象=${$('target').value}；发色=${$('hair').value}；表情=${$('expr').value}；美颜柔肤=${$('beauty').value}（只动皮肤，不改脸型骨骼五官）
+数码相机实拍质感，真实皮肤纹理。只替换头部信息与身材比例，其余全部不变。`;
+}
+function render(){
+$('count').textContent=jobs.length?`共 ${jobs.length} 张`:'';
+$('jobs').innerHTML=jobs.map((j,i)=>`
+<div class="job"><img src="${j.thumb}" alt="">
+<div><b>${j.name}</b> ${j.prompt?'<span class="badge">已生成提示词</span>':''}
+${j.prompt?`<pre>${j.prompt}</pre>
+<div class="row"><button class="ghost" onclick="copyP(${i})">复制提示词</button>
+<button class="ghost" onclick="fixP(${i})">生成质检返修指令</button></div>
+<div class="qc">${QC.map((q,k)=>`<label><input type="checkbox" ${j.qc[k]?'checked':''} onchange="toggleQc(${i},${k},this.checked)">${q}</label>`).join('')}</div>`:''}
+</div></div>`).join('');
+}
+window.copyP=i=>navigator.clipboard.writeText(jobs[i].prompt);
+window.toggleQc=(i,k,v)=>{jobs[i].qc[k]=v;save()};
+window.fixP=i=>{
+const bad=QC.filter((_,k)=>!jobs[i].qc[k]);
+const txt=bad.length?`修细节 · 质检重修：只修正，其余全部保持不变，脸部身份锁定不变，美颜档位继承原设定。`:'质检全部通过，无需返修。';
+navigator.clipboard.writeText(txt);alert(txt+'\n（已复制）');
+};
+$('files').onchange=e=>{
+[...e.target.files].forEach(f=>{
+const r=new FileReader();
+r.onload=()=>{jobs.push({name:f.name,thumb:r.result,prompt:'',qc:QC.map(()=>false)});save()};
+r.readAsDataURL(f);
+});
+};
+$('genAll').onclick=()=>{jobs.forEach(j=>{if(!j.prompt)j.prompt=promptFor(j)});save()};
+$('exportBtn').onclick=()=>{
+const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),jobs:jobs.map(({name,prompt,qc})=>({name,prompt,qc:Object.fromEntries(QC.map((q,k)=>[q,qc[k]]))}))},null,2)],{type:'application/json'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wedding-swap-manifest.json';a.click();
+};
+render();
+</script>
+</body>
+</html>
